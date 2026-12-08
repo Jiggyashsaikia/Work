@@ -142,3 +142,39 @@ Register each test role at `http://localhost:3000/auth?mode=register`, keeping e
 `vercel.json` is prepared with Next.js, `npm ci`, and `npm run build`, following the [Vercel project configuration reference](https://vercel.com/docs/project-configuration). Set Vercel Root Directory to `briefready` for this workspace layout and Node.js to 22.x. In Vercel Settings → Environment Variables, enter the existing Supabase URL/public key, server key and optional OpenAI settings; set `DEMO_MODE=false` and `APP_URL` to the actual final HTTPS origin. Do not deploy TEST_* passwords or `.env.local`. Keep the framework's default output directory and Node runtime; there is no static export or database-reset build hook.
 
 Before public launch, complete the blocked real-account tests, configure production SMTP, update Supabase Site URL to the final HTTPS origin and add its three exact callback equivalents, then rebuild/redeploy and repeat acceptance checks on that origin. Local redirects may remain for development. No Vercel site was created or published, and public readiness is not claimed.
+
+## Cloudflare Workers deployment repair — 8 December 2026
+
+The user reported error 10143 because generated deployment settings bound `WORKER_SELF_REFERENCE` to nonexistent Worker `briefready`, while the existing Worker is named `work`. This clean checkout had no OpenNext/Wrangler config or dependencies. Added explicit `wrangler.jsonc` with `name=work`, self-reference service `work`, `.open-next/worker.js`, `.open-next/assets` bound as `ASSETS`, `nodejs_compat`, `global_fetch_strictly_public`, and compatibility date 2026-12-08. Added `open-next.config.ts` with the standard Cloudflare adapter. No Supabase migrations, backend routes, account data or static-export conversion were involved.
+
+Pinned `@opennextjs/cloudflare` 1.20.20 and `wrangler` 4.171.1 locally. Their peer ranges support the installed Next.js 16.5.1 and Node 22.15.0. Kept the current proxy convention rather than applying obsolete advice to remove authentication middleware. The adapter explicitly reports Node middleware/proxy support as experimental; that limitation remains relevant even with successful local tests.
+
+Added production build/preview/deploy scripts while retaining `build=next build` to prevent recursive adapter builds. Deployment uses `--keep-vars` to preserve dashboard runtime configuration. Added immutable static-asset headers. `.open-next` and `.wrangler` are excluded from lint/typecheck and Git; `.dev.vars*`, `.env.local`, private keys, credential files and browser auth storage are ignored. Only the blank `.env.example` template is tracked. A local ignored `.dev.vars` was created with preview environment selection and the localhost:8787 origin, with no secrets printed.
+
+OpenNext's env compiler copies every entry from local dotenv files into `.open-next/cloudflare/next-env.mjs`. Added a post-build allowlist filter that retains public Supabase connection values and non-secret app/model settings, removing server keys, deployment tokens and test-account credentials before Wrangler bundles/uploads the Worker. Production server keys must come from encrypted Cloudflare runtime secrets; local server-key features use ignored `.dev.vars` bindings. A unit test verifies all three generated env modes exclude credentials. The build fails if the adapter's generated module format changes unexpectedly.
+
+### Dependency advisory investigation
+
+Before installing deployment tooling, npm audit found zero issues. Adding OpenNext reproduced the four moderate findings: Terser 5.46.0 plus its dependent `@node-minify/terser`, `@opennextjs/aws` and `@opennextjs/cloudflare` paths. They derive from one reviewed [source-map sourcesContent leak, GHSA-6jpm-p5cq-9q44](https://github.com/advisories/GHSA-6jpm-p5cq-9q44), patched in Terser 5.51.3. npm's forced suggestion would replace OpenNext with obsolete 0.2.1; it was not applied. Instead, a same-major transitive Terser 5.51.3 override updates the minifier and Vite's optional duplicate. `npm ls` confirmed both consumers resolve the patched release, and final `npm audit --json` reported 0 vulnerabilities of every severity. No Next.js/React major upgrade or forced audit fix was used.
+
+### Observed verification
+
+| Check | Observed result |
+| --- | --- |
+| OpenNext production build | Passed on Windows/Node 22.15.0: Next compile, TypeScript, 21 pages, Node middleware bundle, dynamic server function and Worker output |
+| Generated env filtering | Passed as part of `build:cloudflare`; server/test secrets excluded from fallback exports |
+| Wrangler preview | Started under workerd on localhost:8787; `WORKER_SELF_REFERENCE (work)` reported local `[connected]` |
+| Deployment dry run | Passed, exit 0; self-binding `work`, ASSETS recognized; 9048.54 KiB raw / 1859.68 KiB gzip upload; no remote publication |
+| Workers smoke | Passed, exit 0: real Supabase public discovery, private API denial, settings/activity proxy redirects, admin/onboarding protection, origin rejection, callback boundary, invalid share token and invalid-password rejection |
+| Lint / typecheck | Passed |
+| Unit suite (explicit four files) | 28 passed, including generated env credential filtering |
+| Actual client login under workerd | Failed with HTTP 400; configured credentials were rejected |
+| Direct Supabase integration test | Failed with `invalid_credentials`, independent of Cloudflare; initial sandbox attempt failed network access and was rerun with network access |
+| Actual successful client/freelancer cookie refresh/logout | Not verified because the client credential check failed before session issuance |
+| Public Cloudflare deployment | Not executed by the local deployment commands; configuration is intended for the existing GitHub-triggered Worker build |
+
+The first Workers smoke assertion expected an HTTP redirect from `/admin`. Next.js streamed a protected shell with its standard `__next-page-redirect` refresh tag to `/auth` and no admin overview. The smoke now validates that legitimate streaming redirect behavior instead of treating status 200 alone as authorized access. `/settings` and `/activity` return proxy-generated 307 redirects. Invalid password login reaches Supabase and returns its expected error through the Worker, demonstrating provider connectivity without claiming a successful real-account session.
+
+The TEST_* variables are now populated locally, superseding the earlier missing-variable record, but their current credentials do not authenticate. Correct the real confirmed client/freelancer accounts in ignored `.env.local` and rerun `node scripts/check-cloudflare.mjs --auth`. No credentials or raw authentication payloads were printed, committed or placed in Wrangler configuration. No test registration, data writes or account deletion were performed during this deployment repair.
+
+Cloudflare Workers Builds should use repository root `/`, build command `npm run build:cloudflare`, deploy command `npm run deploy:cloudflare`, and Node 22.x. Configure public build values in Build variables and secrets, runtime app values and encrypted backend keys on the existing `work` Worker, and the actual HTTPS origin in APP_URL/Supabase callbacks. The local dry run cannot confirm the live account's Worker bindings or a remote rollout. Linux CI now also runs the OpenNext build. Sources: [OpenNext setup](https://opennext.js.org/cloudflare/get-started), [runtime/proxy support](https://opennext.js.org/cloudflare), [runtime environment handling](https://opennext.js.org/cloudflare/howtos/env-vars).

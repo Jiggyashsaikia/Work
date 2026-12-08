@@ -6,6 +6,19 @@ test-results/
 playwright-report/
 *.tsbuildinfo
 .vercel/
+.open-next/
+.wrangler/
+.dev.vars*
+*.pem
+*.key
+credentials*.json
+service-account*.json
+.auth/
+playwright/.auth/
+.npmrc
+.netrc
+*.p12
+*.pfx
 
 .playwright/
 artifacts/

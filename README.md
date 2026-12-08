@@ -99,6 +99,35 @@ The guest cloud smoke test is `npx playwright test e2e/cloud-smoke.spec.ts --pro
 
 GitHub Actions installs dependencies, lints, typechecks, runs unit tests, builds and runs Chromium E2E on both viewport sizes. Use this application directory as the repository root, or adapt the workflow working directory if embedding it in a monorepo.
 
+## Deploy to Cloudflare Workers
+
+This repository targets the existing Worker **`work`**. In `wrangler.jsonc`, both `name` and the `WORKER_SELF_REFERENCE` service are `work`; the entry point is `.open-next/worker.js` and the `ASSETS` directory is `.open-next/assets`. Keeping both names identical fixes error 10143 from a self-binding to the nonexistent `briefready` Worker. Node.js compatibility is enabled. This is a full Next.js Worker with API handlers, server rendering and Supabase; it is not a static export.
+
+Install with `npm ci` using Node 22.15 or newer (Node 22.x recommended). OpenNext is pinned to 1.20.20 and Wrangler to 4.171.1. Next.js remains 16.5.1. The Terser 5.51.3 override fixes [GHSA-6jpm-p5cq-9q44](https://github.com/advisories/GHSA-6jpm-p5cq-9q44) without a breaking adapter downgrade. The final npm audit reported zero vulnerabilities.
+
+```powershell
+npm run build:cloudflare
+npm run preview:cloudflare
+# In another terminal, while preview is running:
+npm run test:cloudflare
+# Optional valid, confirmed test-account login/cookie checks:
+node scripts/check-cloudflare.mjs --auth
+```
+
+`npm run preview` builds first and starts preview. `npm run deploy` builds first and deploys. `npm run deploy:cloudflare` deploys an already built bundle and preserves dashboard runtime variables using `--keep-vars`. `npm run cf-typegen` generates binding types. The normal `build` script remains `next build`, as required by OpenNext (making it invoke OpenNext would cause recursive builds).
+
+For this GitHub repository, the app is at the repository root: use `/` as Cloudflare's root directory. On the existing **work** Worker, set Build command to `npm run build:cloudflare` and Deploy command to `npm run deploy:cloudflare`. Keep the existing GitHub repository and branch. Do not use Pages/static output, create another Worker or rename this one to `briefready`. The GitHub CI workflow also builds the Cloudflare bundle on Linux.
+
+Configure `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in Cloudflare **Build variables and secrets** before building, because Next.js embeds public values. Configure runtime values on **work → Settings → Variables and Secrets**: the two Supabase public values, `APP_URL` (the actual public HTTPS origin), `DEMO_MODE=false`, and the configured model names. Store `SUPABASE_SERVICE_ROLE_KEY` and optional `OPENAI_API_KEY` as encrypted runtime secrets. Local `.env.local` is not uploaded as production configuration. The build script filters all server keys and TEST_* credentials out of OpenNext's generated env-file fallback module; the corresponding runtime secrets must be supplied through Worker bindings. The generated fallback retains only public configuration and non-secret app/model settings.
+
+For local preview, create ignored `.dev.vars` with `NEXTJS_ENV=development` and `APP_URL=http://localhost:8787`. Keep public build values in `.env.local`. If exercising server-key features locally, add the necessary server keys to ignored `.dev.vars` so Wrangler supplies them as runtime bindings. Never commit either file. `.wrangler`, `.open-next`, credential files and browser auth storage are ignored too.
+
+In the existing Supabase project's Authentication → URL Configuration, add the exact callback URLs for the actual Worker/custom domain (including the onboarding and password-recovery `next` values documented above) and set Site URL to the public origin. Add the localhost:8787 equivalents only when testing email callbacks in Workers preview. Existing localhost:3000 entries are for Next.js development. Keep email confirmation enabled.
+
+OpenNext currently labels Next.js `proxy.ts` support experimental. The selected version successfully bundled this app's Node.js proxy, and local workerd tests verified guest redirects and Supabase API connectivity. The configured client test credentials were rejected by Supabase during verification, so successful authenticated cookie/session behavior is not yet certified. Correct the real, email-confirmed TEST_* accounts locally and rerun `node scripts/check-cloudflare.mjs --auth`; do not set TEST_* values in Cloudflare. See DEVELOPMENT.md for the complete verification record.
+
+References: [OpenNext configuration](https://opennext.js.org/cloudflare/get-started), [compatibility](https://opennext.js.org/cloudflare), and [environment variables](https://opennext.js.org/cloudflare/howtos/env-vars). Windows builds worked here; OpenNext recommends Linux/WSL or Linux CI for reproducibility.
+
 ## Deploy to Vercel
 
 1. Put this directory's contents in a Git repository and push it to GitHub/GitLab/Bitbucket. Keep `package-lock.json` tracked. Do not include `.env.local`, `.next`, `.playwright`, or `node_modules`.
