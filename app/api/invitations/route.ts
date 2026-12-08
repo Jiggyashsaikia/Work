@@ -46,15 +46,16 @@ export async function PATCH(req: Request) {
     const input = z
       .object({ id: z.uuid(), status: z.enum(['accepted', 'declined']) })
       .parse(await body(req));
-    checkError(
-      (
-        await db
-          .from('invitations')
-          .update({ status: input.status })
-          .eq('id', input.id)
-          .eq('freelancer_id', user.id)
-      ).error,
-    );
+    const { data, error } = await db
+      .from('invitations')
+      .update({ status: input.status })
+      .eq('id', input.id)
+      .eq('freelancer_id', user.id)
+      .eq('status', 'pending')
+      .select('id')
+      .maybeSingle();
+    checkError(error);
+    if (!data) throw new HttpError(404, 'Pending invitation not found.');
     return NextResponse.json({ ok: true });
   } catch (e) {
     return errorResponse(e);

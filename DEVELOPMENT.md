@@ -21,7 +21,8 @@ The starting workspace was empty; no Rust project was removed. Work is isolated 
 - [x] Unit, credential-gated database integration, and desktop/mobile E2E suites.
 - [x] Final verification and rendered screenshot inspection.
 - [x] Vercel deployment, database and environment documentation.
-- [ ] Live Supabase/OpenAI/SMTP/Vercel acceptance verification (credentials unavailable).
+- [x] Live Supabase schema/RLS/grant verification and configured guest application connectivity.
+- [ ] Real-account workflows, OpenAI/SMTP acceptance and public Vercel deployment (credentials/domain pending).
 
 ## Validation record
 
@@ -51,3 +52,93 @@ One earlier Windows Playwright run completed every test but hung during its auto
 Unverified external features: Supabase migration execution and RLS against a live database, registration/verification email delivery, recovery, account deletion, real freelancer publishing, multi-account invitations, public share/revoke RPCs, semantic vector ranking, and Vercel deployment. The credential-gated integration test is supplied for authenticated CRUD, isolation and role escalation checks. Configure the services and complete README's live acceptance steps before public launch.
 
 See README for implemented features, remaining limitations, integration test setup and exact deployment steps. A successful local build does not verify cloud policies, SMTP delivery or paid AI calls.
+
+## Live database verification — 8 December 2026
+
+The previously configured Supabase MCP server is available. Its existing project is `imzomzgirlzwwwohvabq` (`https://imzomzgirlzwwwohvabq.supabase.co`). Preflight found no public tables, migrations or auth users. No project or branch was created.
+
+Applied the existing `supabase/migrations/202612080001_initial.sql` without changes. Supabase MCP recorded it as migration `20261208041256_initial`; this is the same initial migration under the server-assigned version. Do not replay the local initial file against this database. Before using CLI migration pushes, reconcile the local filename/version with the remote history.
+
+Verified pgvector 0.8.2, all five application tables with RLS enabled, and 13 policies. `ai_quotas` intentionally has no client policies and no anonymous/authenticated table grants; consumption is restricted to the service-role RPC.
+
+`scripts/verify-database.sql` passed through the MCP privileged SQL connection. It tests the signup profile trigger and rejected admin metadata, owner insert/read/update, foreign-owner insert rejection, cross-user read/update isolation, profile role escalation denial, draft/public portfolio visibility, invitation isolation and acceptance, invitation column restrictions, sharing tokens, anonymous private-table denial, and authenticated quota RPC denial. All test fixtures were rolled back. Final counts in auth users and all five application tables were zero.
+
+An HTTPS REST test using the project's existing publishable key returned 200 with an empty array for public freelancer discovery, and 401 for private projects and AI quotas, as expected. The first request was blocked by the local network sandbox; the permitted network test passed. No credentials were written to the repository or environment files.
+
+Supabase security, performance and health checks completed. Remaining findings require review: SECURITY DEFINER execution grants on the pre-existing `rls_auto_enable()` helper and the migration's `handle_new_user()`, `is_admin()` and `read_shared_project(text)` functions. Sharing and the RLS admin helper intentionally require caller access; the trigger and pre-existing helper deserve separate grant hardening review. Informational findings include the intentionally policy-free quota table, a missing index on `invitations.client_id`, and unused indexes on this empty database. No unrelated schema changes were applied.
+
+This supersedes the earlier statement that migration execution and database RLS were unverified. Application sign-in with real sessions, SMTP/verification/recovery delivery, service-role account deletion, live embeddings/OpenAI and deployment remain unverified. No service-role key or confirmed test accounts were supplied, and app environment configuration remains outstanding.
+
+## Application integration and deployment preparation — 8 December 2026
+
+Status: the existing project is connected and the application builds, but public launch is not yet certified. The client/freelancer workflow could not be executed with real authentication because both test credential pairs remain empty. The later chat response contained placeholder examples rather than real credentials; they were not used to create accounts or as API keys.
+
+### Configuration and migration history
+
+Inspected `.env.example` and `.env.local` without printing secret values. Filled the existing project's public URL and existing active publishable key into the ignored `.env.local`; set `DEMO_MODE=false` and retained `APP_URL=http://localhost:3000`. The app's `/api/session` returned `{user:null,demo:false,configured:true}`. No server credentials were invented or retrieved from unrelated local files.
+
+Renamed the unchanged local initial migration to `supabase/migrations/20261208041256_initial.sql`, matching its actual remote version. The initial SQL was not replayed and remote migration history was not repaired or reset. Applied and saved `20261208041940_harden_function_grants_and_invitation_index.sql`. Both local filenames now match the remote migration list. Future CLI pushes must first review the linked project's migration list and dry run; never rerun the historical initial migration.
+
+### Database security review
+
+- Revoked PUBLIC/anonymous/authenticated execution of the trigger-only `handle_new_user()` and pre-existing `rls_auto_enable()` functions. Their attached auth/event triggers remain installed.
+- Moved `is_admin()` into the unexposed `private` schema using ALTER FUNCTION, preserving its OID and existing RLS policy dependencies. Anonymous/authenticated callers retain only schema usage and execution required by policies; they receive no new table grants. Do not expose `private` through Data API settings.
+- Kept `match_freelancers` as SECURITY INVOKER, removed its inherited explicit anonymous grant, and retained authenticated execution. Verified `consume_ai_quota` is unavailable to anonymous/authenticated callers and remains service-role-only.
+- Reviewed every application's function search path: empty for app functions, fixed `pg_catalog` for the pre-existing event trigger. All database object references in app SECURITY DEFINER functions are qualified.
+- Retained anonymous/authenticated execution of `read_shared_project(text)` deliberately. It performs only a document SELECT by an exact 48-character hexadecimal token, has an empty search path and does not grant private-table access. Its SECURITY DEFINER privilege is required for public sharing to bypass owner-only SELECT policies. The [anonymous](https://supabase.com/docs/guides/database/database-linter?lint=0028_anon_security_definer_function_executable) and [authenticated](https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable) advisor warnings for this one reviewed function remain accepted exceptions, not a clean advisor report. Other function-execution warnings were removed.
+- Added the covering `invitations(client_id)` index; the unindexed foreign-key finding is resolved. Unused-index notices are informational on the empty database. The policy-free `ai_quotas` notice is intentional: no client access is allowed.
+- Fixed a registration-trigger edge case: one-character or blank metadata names now use `New member` rather than violating the profile name constraint. Metadata can still assign only client/freelancer, never admin.
+
+Security, performance and health advisor checks completed. Reran the rollback-only database tests after hardening, including owner access, cross-user isolation, invitation acceptance, public/draft visibility, token sharing and token revocation. They passed. These impersonated database-role tests are separate from genuine signed-in application tests. Final auth-user and all five app-table counts were zero; no existing user data was deleted.
+
+### Local authentication configuration
+
+Used the signed-in Supabase dashboard through the computer-use skill because the MCP server does not offer auth configuration tools. Verified Site URL is `http://localhost:3000` and saved these three exact Redirect URLs (the saved list showed three entries):
+
+- `http://localhost:3000/auth/callback`
+- `http://localhost:3000/auth/callback?next=/onboarding`
+- `http://localhost:3000/auth/callback?next=/auth?mode=password`
+
+No email confirmation or other security protection was disabled. Production redirects still require the final deployment origin; no wildcard preview origin was added.
+
+### Application fixes and verification
+
+Code review found that share creation/revocation and invitation responses could report success when RLS updated zero rows. These routes now select the changed row and return 404 for absent/inaccessible projects or invitations that are no longer pending. Share mutations additionally constrain the owner explicitly. Six regression tests cover the successful and no-row outcomes.
+
+Added `npm run check:env` (names/status only) and opt-in `npm run test:live`. The live suite uses separate browser contexts for client, freelancer and guest; creates a clearly labeled portfolio only when the test freelancer has none; exercises the project UI; verifies the saved Supabase row through an independent authenticated session; checks cross-account isolation, matching, invitations, sharing/revocation and logout. It preserves existing profiles and leaves labeled test records for review. Live-test traces are disabled. A separate AI test requires provider output with `source=openai`, so fallback responses cannot masquerade as successful AI verification. These are prepared tests, not completed live workflow evidence.
+
+| Check | Observed result |
+| --- | --- |
+| Environment audit | Public connection/model settings configured; six credential variables missing (listed below) |
+| `npm run lint` | Passed, exit 0 |
+| `npm run typecheck` | Passed, exit 0 |
+| `npm run test` | 27 passed; 1 real-account database integration test skipped |
+| `npm run build` | Passed, exit 0; optimized build, TypeScript and all 21 pages generated |
+| Guest cloud browser smoke | 1 desktop Chromium test passed in 5.9 seconds, exit 0 |
+| `npm run test:live` | 2 explicitly skipped; neither authenticated workflow nor OpenAI test is verified |
+| Supabase SQL regression | Passed with fixtures rolled back, including share revocation |
+| Real registration/confirmation/login | Not executed: real test emails/passwords missing |
+| Real freelancer publishing and database-backed matching | Not executed: confirmed freelancer/client credentials missing |
+| Signed-in project persistence/isolation, invitations and share lifecycle | Not executed: confirmed account credentials missing; SQL checks alone do not certify this workflow |
+| Real-account logout | Not executed; guest protected-route redirects passed |
+| Live OpenAI extraction/embeddings | Not executed: OpenAI and server Supabase keys missing |
+| Production Vercel deployment | Not performed; deployment configuration prepared |
+
+The first guest smoke attempt used GET on the POST-only profile route; corrected the test to POST. A cold-route rerun exceeded its 60-second total limit while Next.js compiled routes during the production build. After compilation finished, the unchanged smoke assertions passed. The smoke checks authenticated API denial, public freelancer API connectivity, guest redirects for settings/activity/admin/onboarding, an enabled registration form and no demo profiles. It creates no users or records. The older demo E2E suite was not rerun against this real-cloud configuration.
+
+### Required values and remaining launch steps
+
+Enter actual values in **`briefready/.env.local`**, not in chat:
+
+| Variable | Source/use |
+| --- | --- |
+| `TEST_USER_EMAIL`, `TEST_USER_PASSWORD` | A real client test account you control; password must satisfy the app's 10-character minimum |
+| `TEST_OTHER_EMAIL`, `TEST_OTHER_PASSWORD` | A distinct real freelancer test account you control |
+| `SUPABASE_SERVICE_ROLE_KEY` | Existing Supabase project → Project Settings → API Keys → service_role/secret server key; required for account deletion and distributed AI quotas, not normal CRUD |
+| `OPENAI_API_KEY` | OpenAI API platform → API keys; optional for the core workflow, required for paid extraction/embedding verification |
+
+Register each test role at `http://localhost:3000/auth?mode=register`, keeping email confirmations enabled, and open each confirmation email in the same browser that initiated signup. A successful existing-account login does not prove registration or email delivery. Restart the app after changing server credentials, run `npm run check:env`, and then `npm run test:live`. Test SMTP delivery/recovery separately. No auth users existed at the final check, so no real registration is implied by the current record.
+
+`vercel.json` is prepared with Next.js, `npm ci`, and `npm run build`, following the [Vercel project configuration reference](https://vercel.com/docs/project-configuration). Set Vercel Root Directory to `briefready` for this workspace layout and Node.js to 22.x. In Vercel Settings → Environment Variables, enter the existing Supabase URL/public key, server key and optional OpenAI settings; set `DEMO_MODE=false` and `APP_URL` to the actual final HTTPS origin. Do not deploy TEST_* passwords or `.env.local`. Keep the framework's default output directory and Node runtime; there is no static export or database-reset build hook.
+
+Before public launch, complete the blocked real-account tests, configure production SMTP, update Supabase Site URL to the final HTTPS origin and add its three exact callback equivalents, then rebuild/redeploy and repeat acceptance checks on that origin. Local redirects may remain for development. No Vercel site was created or published, and public readiness is not claimed.

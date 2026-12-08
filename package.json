@@ -13,6 +13,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:live": "node scripts/run-live-tests.mjs",
+    "check:env": "node scripts/check-env.mjs",
     "test:integration": "vitest run tests/integration.test.ts",
     "seed": "node --env-file=.env.local scripts/seed.mjs",
     "format": "prettier --write ."
