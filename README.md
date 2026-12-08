@@ -1,0 +1,121 @@
+# BriefReady
+
+From idea to requirements to the right developer.
+
+A Next.js App Router application with a complete guest brief-to-match workflow and optional Supabase/OpenAI services. Local demo verification is separate from live service verification. See `DEVELOPMENT.md` for the final check results and remaining limitations.
+
+## Run locally
+
+Use maintained **Node.js 22 LTS** (22.15 or newer; tested with 22.15.0) and npm. Node 24 LTS is also permitted by the engine range but has not been tested here.
+
+```powershell
+cd "C:\Users\jiggy\Desktop\New folder (7)\briefready"
+npm install
+npm run dev
+```
+
+Open http://localhost:3000. No environment file or credentials are needed for the demo. The homepage introduces the product; `/dashboard` opens the workspace. For reproducible CI installation, use `npm ci` with the included lockfile.
+
+Try `/projects/new`: paste a request (or use the sample), generate requirements, answer unresolved questions, mark them resolved, save, view freelancer matches, and export a Markdown brief. Reload to resume. Projects created as a guest stay in this browser's localStorage. After signing in, Settings → Import local projects copies those briefs into the current cloud account.
+
+## Implemented
+
+- Dark-default, light-theme responsive landing page and collapsible workspace navigation, self-hosted Geist, Lucide, Motion, Tailwind, and shadcn-style Radix/CVA UI primitives.
+- Dashboard statistics derived from loaded projects; search, status filters, recent activity and relevant talent. Demo project/profile data is labeled and contains no testimonials or real endorsements.
+- Assisted and manual creation, independent deterministic requirements engine, weighted readiness, missing details and common ambiguity detection, conflicting explicit budget detection, editing, priority changes, clarification decisions, owner approval and history.
+- Explainable portfolio/skill/availability matching. Optional OpenAI embeddings and pgvector semantic ranking, with evidence matching as fallback.
+- Save, resume, delete with confirmation, and Markdown export.
+- Supabase email registration, verification callback, sign-in/out, password recovery/update, client/freelancer onboarding, profile settings and password-confirmed account deletion.
+- Freelancer portfolio publishing and availability; private cloud CRUD; in-app invitations with accept/decline; revocable public read-only sharing; administrator overview.
+- Runtime validation, origin checks, payload limits, server-only service credentials, row-level security, column-limited role protection, and distributed quotas for paid AI requests.
+
+## Configuration
+
+Copy `.env.example` to `.env.local` and populate the values you need. Do not commit `.env.local` or secrets. Restart the server after changing environment variables. Public variables are embedded at build time; rebuild when changing them in Vercel.
+
+| Variable                                  | Purpose                                                                                                                                                                |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`                | Your Supabase project API URL; required for cloud features.                                                                                                            |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY`           | Public anonymous/publishable API key; access is restricted by RLS.                                                                                                     |
+| `SUPABASE_SERVICE_ROLE_KEY`               | Server secret required for account deletion, seed data, and paid AI quota enforcement. Never expose to the browser.                                                    |
+| `OPENAI_API_KEY`                          | Server secret enabling structured extraction and embeddings when quota storage is also configured. Optional.                                                           |
+| `OPENAI_MODEL`                            | Structured Outputs-capable Responses model; default `gpt-4.1-mini`.                                                                                                    |
+| `OPENAI_EMBEDDING_MODEL`                  | Embedding model supporting 1536 dimensions; default `text-embedding-3-small`.                                                                                          |
+| `APP_URL`                                 | Exact app origin, including scheme. `http://localhost:3000` locally; your HTTPS domain in production. Used for verification/reset links, shares and origin validation. |
+| `DEMO_MODE`                               | Defaults to `true`. Set `false` to remove sample data and protect cloud settings/activity. Guest analysis and local projects still work.                               |
+| `TEST_USER_EMAIL`, `TEST_USER_PASSWORD`   | Optional disposable confirmed client account for integration tests.                                                                                                    |
+| `TEST_OTHER_EMAIL`, `TEST_OTHER_PASSWORD` | A second, distinct disposable confirmed account for isolation tests.                                                                                                   |
+
+Test/preview tooling also recognizes `PLAYWRIGHT_BROWSERS_PATH` (optional local browser cache location) and `E2E_PRODUCTION=true` (run the browser suite against `npm start` after building). These are test runner variables, not Vercel app configuration.
+
+## Set up Supabase
+
+1. Create a Supabase project. In the SQL editor, execute the entire `supabase/migrations/202612080001_initial.sql` once. Alternatively, with the Supabase CLI installed, run `supabase link --project-ref YOUR_PROJECT_REF`, then `supabase db push` from this directory. The migration installs pgvector in the `extensions` schema, tables, indexes, grants, RLS, auth profile trigger, sharing/matching RPCs and an atomic AI quota RPC.
+2. Set the project URL, public key and server service-role key in `.env.local` or Vercel. The app never uses the service key for normal user CRUD.
+3. In Supabase Authentication → URL Configuration, set Site URL to your exact `APP_URL`. Add `http://localhost:3000/auth/callback` for local development and `https://YOUR_DOMAIN/auth/callback` for production to Redirect URLs. Add each preview deployment's callback URL if you test authentication there. Prefer exact URLs over broad wildcards.
+4. Keep email confirmations enabled. Configure a production SMTP provider in Supabase. The default mail service has delivery and rate limits. Verify signup and password recovery email templates use Supabase's confirmation URL so PKCE returns through `/auth/callback`. Open the link in the same browser that requested it. Recovery callbacks land on `/auth?mode=password`.
+5. Register a client account and a freelancer account through the app; verify their emails. Freelancers publish skills, portfolio descriptions and availability in Settings. Invitations are delivered inside Activity, not by email.
+6. For an administrator, promote an existing verified account from the privileged Supabase SQL editor: `update public.profiles set role = 'admin' where id = 'YOUR_AUTH_USER_UUID';`. Public registration can never assign administrator privileges. Users cannot update their own role.
+7. Optional: `npm run seed` inserts one clearly labeled illustrative profile into a development database. It does not create shared login credentials. Delete this sample account in Supabase before a public launch. The seed script is development-only and checks only the first 1000 accounts.
+
+Saving a cloud brief or freelancer profile generates an embedding when AI and quotas are configured. Re-save older records to populate embeddings. Discovery, dashboard and workspace use vector similarity when available. Embedding failures leave ordinary persistence and evidence matching available. The vector dimension is fixed at 1536; changing to a model without that dimension requires a schema/code migration.
+
+## AI quotas and security
+
+Paid OpenAI requests fail closed to the deterministic engine unless Supabase service-role access and the quota migration are available. Quotas allow 200 paid operations per hour globally and 15 per hour per hashed IP. The quotas cover extraction and embedding generation. The global cap applies even if a client changes its IP. Configure upstream rate limits and OpenAI spend limits for your traffic; this is not a bot detection system. The IP headers assume Vercel or a trusted reverse proxy that overwrites forwarded headers.
+
+Origin validation rejects foreign browser origins on mutations; Supabase validates signed user identity and database policies enforce access independently of the UI. Guest requests are untrusted project data in the AI prompt. Zod validates the AI response and user input. Public sharing links expose the entire brief and original request; revoke the link to remove access. Normal projects are private; public freelancer portfolios are intentionally discoverable. Never place sensitive information in a shared brief or public profile.
+
+Account deletion requires reauthentication and the server service-role key, then uses cascading foreign keys to remove owned records. There is no recovery flow for deleted accounts or projects. Approval is the project owner's sign-off, not an independent assessment or multi-party signature.
+
+## Tests
+
+```powershell
+npm run lint
+npm run typecheck
+npm run test
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
+
+In a restricted Windows environment, install the browser in the project instead of the user profile:
+
+```powershell
+$env:PLAYWRIGHT_BROWSERS_PATH="$PWD\.playwright"
+npx playwright install chromium
+npm run test:e2e
+```
+
+The browser suite tests desktop and mobile: analysis, resolution, readiness, matching explanations, export download, persistence/reload, project search, auth boundaries, empty states, theme persistence and horizontal overflow. It saves review screenshots to `artifacts/`. The install needs network access to Playwright's official CDN.
+
+`npm run test:integration` loads `.env.local` if present. Provide both disposable account pairs and a migrated Supabase project. It checks real authentication, owner CRUD, cross-user isolation, anonymous denial and blocked role escalation, and removes its own project afterwards. Without credentials it is explicitly skipped. Email delivery, account deletion, sharing, vector RPCs and full multi-user invitation workflows require additional live acceptance checks; they have not been certified by the credential-free test suite.
+
+GitHub Actions installs dependencies, lints, typechecks, runs unit tests, builds and runs Chromium E2E on both viewport sizes. Use this application directory as the repository root, or adapt the workflow working directory if embedding it in a monorepo.
+
+## Deploy to Vercel
+
+1. Put this directory's contents in a Git repository and push it to GitHub/GitLab/Bitbucket. Keep `package-lock.json` tracked. Do not include `.env.local`, `.next`, `.playwright`, or `node_modules`.
+2. Finish the Supabase migration and production email configuration above.
+3. In Vercel choose **Add New → Project → Import** and select the repository. If this folder is inside a larger repository, set **Root Directory** to `briefready`. Otherwise leave it at the repository root.
+4. Choose **Next.js** as Framework Preset and **22.x** as Node.js Version. Set Install Command to `npm ci`, Build Command to `npm run build`; leave Output Directory at the Next.js default. No static export is used; API routes require the Node runtime.
+5. Add the environment values above to Production and any intended Preview environments. Set `DEMO_MODE=false` for production, `APP_URL=https://YOUR_DOMAIN`, the two Supabase public values and server service key. OpenAI values are optional. Do not add test account passwords to the deployment.
+6. Click **Deploy**. After the deployment completes, add your custom domain in Vercel if applicable, update `APP_URL`, Supabase Site URL and exact callback allowlist to that domain, and redeploy so the environment changes take effect.
+7. Before public use, run live acceptance checks: register/verify each role, sign in/out, recover a password, create/save/reload a private brief, confirm another account cannot read it, publish/unpublish a portfolio, inspect semantic matches, invite/accept/decline, share/revoke a brief, owner approve, and delete a disposable account. Review Supabase RLS/grants and test SMTP delivery. These require your service credentials and have not been executed in this workspace.
+
+For a local production smoke test: stop `npm run dev`, then run `npm run build` and `npm start`. With the production server running, set `E2E_PRODUCTION=true` and run the E2E suite.
+
+## Architecture and limitations
+
+Business logic lives in `lib/engine` and `lib/matching`, independent of UI. `lib/ai` handles optional extraction/embeddings; `schemas` defines runtime data; `lib/supabase` and `lib/security` provide authenticated database and request boundaries. React context loads either cloud or local projects. Private API routes re-check authentication; UI state alone never authorizes cloud actions.
+
+The pasted source brief jumps from section 7 to section 21. The missing sections were not supplied. This implementation prioritizes the stated ten-step completion criteria and follows reasonable defaults for sharing, approval and invitations.
+
+- The fallback engine is heuristic. It covers seven categories and common ambiguity/budget conflicts; it does not prove completeness or detect all contradictions. 100% readiness means recorded items are resolved, not that the project is guaranteed feasible.
+- Portfolio claims are self-reported and not independently verified. Matching is transparent guidance, not a hiring guarantee. No payment, contract, messaging service, escrow or billing system is implemented.
+- Export is Markdown; there is no PDF/Word export. Sharing is read-only; approvals are owner-only. Invitations are in-app, without email notifications or a chat thread.
+- Admin provides a read-only account/project count overview. There is no moderation queue, billing administration, analytics service or audit-log retention service.
+- Guest storage is per browser and can be cleared by the browser. Save explicitly before leaving an edited project. Cloud import is explicit and creates new IDs; importing twice creates duplicates.
+- Live Supabase/OpenAI/SMTP/Vercel behavior must be verified with real configuration before describing this deployment as production-ready. No service credentials are bundled and no live deployment has been performed.
+
+Implementation references: [Next.js installation](https://nextjs.org/docs/app/getting-started/installation), [Supabase SSR](https://supabase.com/docs/guides/auth/server-side), [Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security). Installed Next.js reference documentation is also available in `node_modules/next/dist/docs`.
