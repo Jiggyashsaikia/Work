@@ -14,5 +14,9 @@
       "service": "work",
     },
   ],
+  "vars": { "DEMO_MODE": "true" },
+  "ratelimits": [
+    { "name": "AI_RATE_LIMIT", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } },
+  ],
   "observability": { "enabled": true },
 }

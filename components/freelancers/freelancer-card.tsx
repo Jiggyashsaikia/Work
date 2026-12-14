@@ -21,7 +21,7 @@ export function FreelancerCard({
     [inviting, setInviting] = useState(false),
     [message, setMessage] = useState(''),
     [busy, setBusy] = useState(false);
-  const { user } = useWorkspace();
+  const { user, demo, refresh } = useWorkspace();
   const match = project ? matchFreelancers(project, [f], semantic)[0] : null;
   async function invite() {
     if (!user) {
@@ -32,7 +32,7 @@ export function FreelancerCard({
       toast.error('Select a project first.');
       return;
     }
-    if (f.id.startsWith('demo-')) {
+    if (!demo && f.id.startsWith('demo-')) {
       toast.info(
         'This is a sample profile. Invitations are available for published cloud profiles.',
       );
@@ -45,6 +45,7 @@ export function FreelancerCard({
         freelancer_id: f.id,
         message,
       });
+      await refresh();
       toast.success('Project invitation sent');
       setInviting(false);
     } catch (e) {
@@ -131,9 +132,11 @@ export function FreelancerCard({
             </div>
           ))}
           {!f.portfolio.length && <p>No portfolio projects published yet.</p>}
-          {project && (
+          {project && (!user || user.role === 'client') && (
             <Button
               variant="outline"
+              disabled={demo && (!project.approved || user?.role !== 'client')}
+              title={demo && !project.approved ? 'Approve this brief before inviting' : undefined}
               onClick={() => {
                 setInviting(!inviting);
                 setMessage(

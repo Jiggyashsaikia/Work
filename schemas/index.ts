@@ -6,6 +6,8 @@ export const requirementSchema = z.object({
   resolved: z.boolean(),
   answer: z.string().max(2000).default(''),
   priority: z.enum(['must', 'should', 'could']).default('must'),
+  sourceText: z.string().max(2000).optional(),
+  issue: z.enum(['explicit', 'missing', 'ambiguous', 'conflicting', 'suggestion']).optional(),
 });
 export const projectSchema = z
   .object({
@@ -19,6 +21,8 @@ export const projectSchema = z
       .array(z.object({ id: z.string(), text: z.string().max(300), at: z.iso.datetime() }))
       .max(100),
     approved: z.boolean().default(false),
+    ownerId: z.string().optional(),
+    engagement: z.enum(['invited', 'accepted', 'declined']).optional(),
   })
   .superRefine((p, ctx) => {
     if (new Set(p.requirements.map((r) => r.id)).size !== p.requirements.length)

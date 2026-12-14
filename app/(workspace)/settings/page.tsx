@@ -1,4 +1,5 @@
 'use client';
+import { resetDemo } from '@/lib/demo/store';
 import { useState } from 'react';
 import Link from 'next/link';
 import { ImportProjects } from '@/components/import-projects';
@@ -207,7 +208,7 @@ function ProfileEditor({ initial }: { initial: Freelancer }) {
   );
 }
 export default function Settings() {
-  const { user, people, refresh } = useWorkspace(),
+  const { user, people, demo, refresh } = useWorkspace(),
     [name, setName] = useState(''),
     [password, setPassword] = useState(''),
     [deleting, setDeleting] = useState(false),
@@ -221,9 +222,35 @@ export default function Settings() {
           <p>Keep your profile current and your account in your control.</p>
         </div>
       </div>
+      {demo && (
+        <section className="panel padded settings-form">
+          <h2>Browser demonstration</h2>
+          <p>
+            Fictional accounts and all demo projects, profiles, invitations and local sharing links
+            live in this browser only. Reset restores the original samples and signs out the
+            selected demo account.
+          </p>
+          <Button
+            variant="outline"
+            onClick={() => {
+              try {
+                resetDemo();
+                toast.success('Demo data reset');
+              } catch (e) {
+                toast.error((e as Error).message);
+              }
+            }}
+          >
+            Reset Demo Data
+          </Button>
+          <Link href="/auth" className="text-link">
+            Switch demo account
+          </Link>
+        </section>
+      )}
       {user ? (
         <div className="settings-form">
-          <ImportProjects />
+          {!demo && <ImportProjects />}
           <section className="panel">
             <h2>Account details</h2>
             <p>
@@ -279,41 +306,43 @@ export default function Settings() {
               />
             </section>
           )}
-          <section className="panel danger-zone">
-            <h2>Delete account</h2>
-            <p>
-              This deletes your account, projects, invitations, and freelancer profile permanently.
-              Public sharing links will stop working.
-            </p>
-            <label>
-              Confirm your current password
-              <input
-                type="password"
-                autoComplete="current-password"
-                minLength={10}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </label>
-            <Button
-              variant="destructive"
-              disabled={password.length < 10}
-              onClick={() => setDeleting(true)}
-            >
-              <Trash2 size={15} />
-              Delete my account
-            </Button>
-          </section>
+          {!demo && (
+            <section className="panel danger-zone">
+              <h2>Delete account</h2>
+              <p>
+                This deletes your account, projects, invitations, and freelancer profile
+                permanently. Public sharing links will stop working.
+              </p>
+              <label>
+                Confirm your current password
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  minLength={10}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </label>
+              <Button
+                variant="destructive"
+                disabled={password.length < 10}
+                onClick={() => setDeleting(true)}
+              >
+                <Trash2 size={15} />
+                Delete my account
+              </Button>
+            </section>
+          )}
         </div>
       ) : (
         <div className="panel padded settings-form">
           <h2>You’re in a local workspace.</h2>
           <p>
-            Your projects are stored in this browser. Create an account for cloud persistence,
-            freelancer publishing and invitations.
+            Your projects are stored in this browser. Select a demo account to publish a fictional
+            profile or exchange local project invitations.
           </p>
           <Button asChild>
-            <Link href="/auth?mode=register">Create account</Link>
+            <Link href="/auth?mode=register">Select demo account</Link>
           </Button>
         </div>
       )}

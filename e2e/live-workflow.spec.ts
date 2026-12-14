@@ -54,7 +54,10 @@ test('live client and freelancer persist, match, invite, share, revoke and log o
   browser,
   baseURL,
 }) => {
-  test.skip(!configured, 'Requires two real, confirmed client/freelancer test-account credential pairs in .env.local.');
+  test.skip(
+    !configured,
+    'Requires two real, confirmed client/freelancer test-account credential pairs in .env.local.',
+  );
   test.setTimeout(180000);
   const client = await browser.newContext({ baseURL });
   const freelancer = await browser.newContext({ baseURL });
@@ -164,12 +167,7 @@ test('live client and freelancer persist, match, invite, share, revoke and log o
     const row = await db.from('projects').select('id,document,embedding').eq('id', id).single();
     expect(row.error).toBeNull();
     expect(row.data?.document.title).toBe(title);
-    if (process.env.OPENAI_API_KEY && process.env.SUPABASE_SERVICE_ROLE_KEY) {
-      expect(
-        row.data?.embedding,
-        'Live project embedding must be persisted when AI is configured.',
-      ).not.toBeNull();
-    }
+    expect(row.data?.embedding).toBeNull(); // Matching no longer uses provider embeddings.
 
     await clientPage.getByRole('tab', { name: 'Freelancer matches' }).click();
     const card = clientPage
@@ -218,11 +216,8 @@ test('live client and freelancer persist, match, invite, share, revoke and log o
   }
 });
 
-test('live OpenAI extraction returns provider output', async ({ request }) => {
-  test.skip(
-    !process.env.OPENAI_API_KEY || !process.env.SUPABASE_SERVICE_ROLE_KEY,
-    'Requires real OPENAI_API_KEY and SUPABASE_SERVICE_ROLE_KEY for paid AI quotas.',
-  );
+test('live Groq extraction returns provider output', async ({ request }) => {
+  test.skip(!process.env.GROQ_API_KEY, 'Requires real GROQ_API_KEY.');
   const result = await request.post('/api/analyze', {
     data: {
       text: 'Build a React student learning portal with email login, course search and progress dashboards. Budget $5000, launch in eight weeks, encrypt private student data and measure course completion.',
@@ -230,8 +225,6 @@ test('live OpenAI extraction returns provider output', async ({ request }) => {
   });
   expect(result.status()).toBe(200);
   const output = await result.json();
-  expect(output.source, 'Fallback output does not verify a successful OpenAI request.').toBe(
-    'openai',
-  );
+  expect(output.source, 'Fallback output does not verify a successful Groq request.').toBe('groq');
   expect(output.requirements.length).toBeGreaterThanOrEqual(7);
 });

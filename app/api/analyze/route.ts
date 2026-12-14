@@ -7,7 +7,15 @@ export async function POST(req: Request) {
   try {
     guardOrigin(req);
     const { text } = analyzeSchema.parse(await body(req));
-    return NextResponse.json(await analyzeRequest(text, await aiAllowed(req)));
+    const result = await analyzeRequest(text, await aiAllowed(req));
+    return NextResponse.json(result, {
+      headers: {
+        'Cache-Control': 'no-store',
+        ...('retryAfter' in result && result.retryAfter
+          ? { 'Retry-After': String(result.retryAfter) }
+          : {}),
+      },
+    });
   } catch (e) {
     return errorResponse(e);
   }

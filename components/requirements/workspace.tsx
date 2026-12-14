@@ -33,13 +33,19 @@ export function RequirementsWorkspace({ initial }: { initial: Project }) {
     [busy, setBusy] = useState(false),
     [deleting, setDeleting] = useState(false),
     [dirty, setDirty] = useState(false);
-  const { save, remove, people, user } = useWorkspace(),
+  const { save, remove, people, user, demo } = useWorkspace(),
     router = useRouter();
   const score = readiness(project.requirements),
     open = project.requirements.filter((r) => !r.resolved).length,
-    semantic = useSemanticMatches(project.id, Boolean(user) && !dirty),
+    semantic = useSemanticMatches(project.id, Boolean(user) && !demo && !dirty),
     matches = matchFreelancers(project, people, semantic);
+  const editable =
+    !demo ||
+    user?.role === 'admin' ||
+    ((!user || user.role === 'client') &&
+      (!project.ownerId || project.ownerId === (user?.id ?? 'demo-guest')));
   function update(partial: Partial<Project>) {
+    if (!editable) return;
     setProject((p) => ({ ...p, ...partial, approved: false }));
     setDirty(true);
   }
@@ -49,6 +55,7 @@ export function RequirementsWorkspace({ initial }: { initial: Project }) {
     });
   }
   async function persist(approval = false) {
+    if (!editable || busy) return;
     setBusy(true);
     try {
       const now = new Date().toISOString();
@@ -99,7 +106,11 @@ export function RequirementsWorkspace({ initial }: { initial: Project }) {
       }
       const result = await api<{ url: string }>('/api/shares', 'POST', { project_id: project.id });
       await navigator.clipboard.writeText(result.url);
-      toast.success('Public read-only link copied. Anyone with the link can view this brief.');
+      toast.success(
+        demo
+          ? 'Browser-only read-only link copied. Works only with the current browser demo data.'
+          : 'Public read-only link copied. Anyone with the link can view this brief.',
+      );
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -122,12 +133,17 @@ export function RequirementsWorkspace({ initial }: { initial: Project }) {
             <Download size={16} />
             Export brief
           </Button>
-          <Button disabled={busy || !dirty} onClick={() => void persist()}>
+          <Button disabled={!editable || busy || !dirty} onClick={() => void persist()}>
             <Save size={16} />
             {busy ? 'Saving…' : 'Save changes'}
           </Button>
         </div>
       </div>
+      {!editable && (
+        <div className="demo-banner">
+          Invited freelancer view - The client owns editing and approval.
+        </div>
+      )}
       <div className="workspace-summary panel">
         <Score value={score} />
         <div>
@@ -206,6 +222,7 @@ export function RequirementsWorkspace({ initial }: { initial: Project }) {
                         Priority for {r.category}
                       </label>
                       <select
+                        disabled={!editable}
                         id={`priority-${r.id}`}
                         value={r.priority}
                         onChange={(e) =>
@@ -219,9 +236,20 @@ export function RequirementsWorkspace({ initial }: { initial: Project }) {
                         <option value="could">Could have</option>
                       </select>
                     </div>
+                    {r.issue && (
+                      <p className="muted">Extraction: {r.issue} - Review before approval</p>
+                    )}
+                    {r.sourceText && (
+                      <details>
+                        <summary>Source reference</summary>
+                        <p>{r.sourceText}</p>
+                      </details>
+                    )}
                     <label className="requirement-text">
                       <span className="sr-only">{r.category} requirement</span>
                       <textarea
+                        aria-label={`${r.category} requirement`}
+                        readOnly={!editable}
                         value={r.text}
                         maxLength={2000}
                         rows={2}
@@ -236,6 +264,7 @@ export function RequirementsWorkspace({ initial }: { initial: Project }) {
                         <textarea
                           maxLength={2000}
                           placeholder="Add a specific decision or acceptance criterion…"
+                          readOnly={!editable}
                           value={r.answer}
                           rows={2}
                           onChange={(e) =>
@@ -249,7 +278,7 @@ export function RequirementsWorkspace({ initial }: { initial: Project }) {
                       <Button
                         variant={r.resolved ? 'ghost' : 'outline'}
                         size="sm"
-                        disabled={!r.resolved && r.answer.trim().length < 5}
+                        disabled={!editable || (!r.resolved && r.answer.trim().length < 5)}
                         onClick={() => changeRequirement(r.id, { resolved: !r.resolved })}
                       >
                         {r.resolved ? <Undo2 size={13} /> : <Check size={13} />}{' '}
@@ -261,6 +290,7 @@ export function RequirementsWorkspace({ initial }: { initial: Project }) {
             </div>
             <Button
               variant="outline"
+              disabled={!editable}
               onClick={() =>
                 update({
                   requirements: [
@@ -288,6 +318,12 @@ export function RequirementsWorkspace({ initial }: { initial: Project }) {
             </div>
             <div className="panel">
               <h3>What does ready mean?</h3>
+              <details>
+                <summary>Structured brief preview</summary>
+                <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 12 }}>
+                  {exportBrief(project)}
+                </pre>
+              </details>
               <p>
                 Each requirement has a priority. Must-have items carry more weight in the readiness
                 score.
@@ -298,7 +334,7 @@ export function RequirementsWorkspace({ initial }: { initial: Project }) {
               </p>
               <Button
                 variant="outline"
-                disabled={score !== 100 || busy || project.approved}
+                disabled={!editable || score !== 100 || busy || project.approved}
                 onClick={() => void persist(true)}
               >
                 <CheckCircle2 size={15} />
@@ -314,8 +350,8 @@ export function RequirementsWorkspace({ initial }: { initial: Project }) {
             <div>
               <h2>Experience that fits your brief</h2>
               <p>
-                Portfolio overlap, relevant skills, and availability. Semantic similarity
-                contributes 30% when embeddings exist. Scores are guidance, not guarantees.
+                Portfolio overlap, relevant skills, budget, category and availability. Scores are
+                guidance, not guarantees.
               </p>
             </div>
             <Link href={`/freelancers?project=${project.id}`} className="text-link">
@@ -359,16 +395,17 @@ export function RequirementsWorkspace({ initial }: { initial: Project }) {
             <div className="panel">
               <h3>Share your brief</h3>
               <p>
-                Create a read-only public link. Sharing includes the original request and all
-                decisions. Only share information intended for public viewing.
+                Demo links are read-only and work only in this browser. Export a Markdown brief to
+                share across devices. Cloud mode supports public links.
               </p>
-              <Button variant="outline" onClick={() => void share()}>
+              <Button disabled={!editable} variant="outline" onClick={() => void share()}>
                 <Share2 size={15} />
                 Copy public link
               </Button>
               {user && (
                 <Button
                   variant="ghost"
+                  disabled={!editable}
                   onClick={async () => {
                     try {
                       await api('/api/shares', 'DELETE', { project_id: project.id });
@@ -385,7 +422,7 @@ export function RequirementsWorkspace({ initial }: { initial: Project }) {
             <div className="panel danger-zone">
               <h3>Delete project</h3>
               <p>Permanently remove this project and its history.</p>
-              <Button variant="destructive" onClick={() => setDeleting(true)}>
+              <Button disabled={!editable} variant="destructive" onClick={() => setDeleting(true)}>
                 <Trash2 size={15} />
                 Delete project
               </Button>

@@ -15,7 +15,9 @@ describe('Cloudflare bundle environment filtering', () => {
         NEXT_PUBLIC_SUPABASE_ANON_KEY: 'public-test-key',
         DEMO_MODE: 'false',
         SUPABASE_SERVICE_ROLE_KEY: 'fake-server-secret',
-        OPENAI_API_KEY: 'fake-provider-secret',
+        OPENAI_API_KEY: 'fake-retired-secret',
+        GROQ_API_KEY: 'fake-provider-secret',
+        GROQ_MODEL: 'openai/gpt-oss-120b',
         TEST_USER_EMAIL: 'test@example.invalid',
         TEST_USER_PASSWORD: 'fake-test-password',
         CLOUDFLARE_API_TOKEN: 'fake-deploy-token',
@@ -37,9 +39,10 @@ describe('Cloudflare bundle environment filtering', () => {
           NEXT_PUBLIC_SUPABASE_URL: values.NEXT_PUBLIC_SUPABASE_URL,
           NEXT_PUBLIC_SUPABASE_ANON_KEY: 'public-test-key',
           DEMO_MODE: 'false',
+          GROQ_MODEL: 'openai/gpt-oss-120b',
         });
       }
-      expect(output).not.toMatch(/fake-|TEST_|SERVICE_ROLE|OPENAI_API_KEY|API_TOKEN/);
+      expect(output).not.toMatch(/fake-|TEST_|SERVICE_ROLE|OPENAI_API_KEY|GROQ_API_KEY|API_TOKEN/);
     } finally {
       const resolved = resolve(directory);
       if (!resolved.startsWith(resolve(tmpdir()) + sep + 'briefready-env-'))

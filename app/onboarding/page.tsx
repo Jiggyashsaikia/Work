@@ -1,6 +1,8 @@
+import { isDemo } from '@/lib/security/config';
 import { redirect } from 'next/navigation';
 import { supabaseServer } from '@/lib/supabase/server';
 export default async function Onboarding() {
+  if (isDemo()) redirect('/settings?onboarding=true');
   try {
     const db = await supabaseServer();
     const {

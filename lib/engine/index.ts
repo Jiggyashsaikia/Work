@@ -62,6 +62,14 @@ export function analyze(text: string): Requirement[] {
       resolved: evidence.length > 0 && !ambiguous && !conflicting,
       answer: '',
       priority: 'must',
+      sourceText: (evidence[0] || '').slice(0, 2000),
+      issue: conflicting
+        ? 'conflicting'
+        : ambiguous
+          ? 'ambiguous'
+          : evidence.length
+            ? 'explicit'
+            : 'missing',
     };
   });
 }
@@ -74,6 +82,8 @@ export function readiness(requirements: Requirement[]) {
   );
 }
 export function status(project: Project) {
+  if (project.engagement === 'accepted') return 'Developer engaged';
+  if (project.engagement === 'invited') return 'Invitation pending';
   const score = readiness(project.requirements);
   return score === 100 ? 'Development ready' : score > 0 ? 'Needs clarification' : 'Draft';
 }
@@ -98,5 +108,5 @@ export function createProject(
   };
 }
 export function exportBrief(p: Project) {
-  return `# ${p.title}\n\n${p.type} · Readiness: ${readiness(p.requirements)}%\n\n## Original request\n${p.description}\n\n## Requirements\n${p.requirements.map((r) => `### ${r.category} [${r.priority}]\n${r.text}\n${r.answer ? `Decision: ${r.answer}\n` : ''}Status: ${r.resolved ? 'Resolved' : 'Needs clarification'}`).join('\n\n')}\n\nApproval: ${p.approved ? 'Approved' : 'Pending'}\nUpdated: ${p.updatedAt}\n`;
+  return `# ${p.title}\n\n${p.type} · Readiness: ${readiness(p.requirements)}%\n\n## Original request\n${p.description}\n\n## Requirements\n${p.requirements.map((r) => `### ${r.category} [${r.priority}]\n${r.text}\n${r.issue ? `Extraction: ${r.issue} (reviewed by owner before approval)\n` : ''}${r.sourceText ? `Source: ${r.sourceText}\n` : ''}${r.answer ? `Decision: ${r.answer}\n` : ''}Status: ${r.resolved ? 'Resolved' : 'Needs clarification'}`).join('\n\n')}\n\nApproval: ${p.approved ? 'Approved' : 'Pending'}\nUpdated: ${p.updatedAt}\n`;
 }

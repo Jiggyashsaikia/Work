@@ -6,8 +6,7 @@ const filename = '.open-next/cloudflare/next-env.mjs';
 const allowed = new Set([
   'NEXT_PUBLIC_SUPABASE_URL',
   'NEXT_PUBLIC_SUPABASE_ANON_KEY',
-  'OPENAI_MODEL',
-  'OPENAI_EMBEDDING_MODEL',
+  'GROQ_MODEL',
   'APP_URL',
   'DEMO_MODE',
 ]);

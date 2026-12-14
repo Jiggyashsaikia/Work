@@ -2829,3 +2829,12 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* Keep account switching available on narrow demonstration screens. */
+.demo-mode-banner {
+  flex-wrap: wrap;
+  margin: 12px 20px 0;
+}
+.demo-mode-banner > .text-link {
+  display: inline-flex;
+}

@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useWorkspace } from '@/hooks/use-workspace';
-import { status } from '@/lib/engine';
+import { status, readiness } from '@/lib/engine';
 import { matchFreelancers } from '@/lib/matching';
 import { useSemanticMatches } from '@/hooks/use-semantic-matches';
 import { ProjectList } from '@/components/dashboard/project-list';
@@ -41,13 +41,13 @@ export default function Dashboard() {
     },
     {
       label: 'Development ready',
-      value: projects.filter((p) => status(p) === 'Development ready').length,
+      value: projects.filter((p) => readiness(p.requirements) === 100).length,
       icon: CheckCircle2,
       note: 'Clear scope. Ready to build.',
     },
   ];
   const recent = projects[0],
-    semantic = useSemanticMatches(recent?.id, Boolean(user)),
+    semantic = useSemanticMatches(recent?.id, Boolean(user) && !demo),
     matches = recent ? matchFreelancers(recent, people, semantic).slice(0, 3) : [];
   const activity = projects
     .flatMap((p) => p.activity.map((a) => ({ ...a, title: p.title, projectId: p.id })))
@@ -75,7 +75,7 @@ export default function Dashboard() {
             </Link>
           </Button>
         </div>
-        {!user && demo && (
+        {demo && (
           <div className="demo-banner">
             <span className="demo-icon">
               <Sparkles size={17} />
@@ -140,7 +140,7 @@ export default function Dashboard() {
               </div>
             )}
             <p className="data-note">
-              {!user && demo
+              {demo
                 ? 'Illustrative freelancer profiles. Match scores are calculated from portfolio and brief overlap.'
                 : 'Match scores reflect portfolio overlap, skills and availability.'}
             </p>

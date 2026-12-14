@@ -1,7 +1,10 @@
+import { isDemo } from '@/lib/security/config';
+import { DemoAdmin } from '@/components/demo-admin';
 import { redirect } from 'next/navigation';
 import { identity } from '@/lib/security/api';
 export const dynamic = 'force-dynamic';
 export default async function Admin() {
+  if (isDemo()) return <DemoAdmin />;
   let session;
   try {
     session = await identity();

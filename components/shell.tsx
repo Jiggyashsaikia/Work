@@ -72,7 +72,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <span className="workspace-avatar">{user?.name?.[0] || 'B'}</span>
           <span className="hide-collapsed">
             {user?.name || 'Personal workspace'}
-            <small>{user ? 'Cloud workspace' : demo ? 'Demo workspace' : 'Guest workspace'}</small>
+            <small>{demo ? 'Demo workspace' : user ? 'Cloud workspace' : 'Guest workspace'}</small>
           </span>
         </div>
         <div className="nav-caption hide-collapsed">WORKSPACE</div>
@@ -178,13 +178,21 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
           <span className="mode-label">
             <span />
-            {user
-              ? 'Cloud connected'
-              : demo
-                ? 'Demo mode · local storage'
-                : 'Guest · local storage'}
+            {demo
+              ? 'Demo mode - local storage'
+              : user
+                ? 'Cloud connected'
+                : 'Guest - local storage'}
           </span>
         </header>
+        {demo && (
+          <div className="demo-banner demo-mode-banner">
+            <span>Demonstration only - Fictional accounts - Data stays in this browser.</span>
+            <Link href="/auth" className="text-link">
+              Switch demo account
+            </Link>
+          </div>
+        )}
         {error && (
           <div role="alert" className="error-banner">
             {error}

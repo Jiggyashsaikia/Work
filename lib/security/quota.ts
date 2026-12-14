@@ -1,35 +1,48 @@
-import { createClient } from '@supabase/supabase-js';
 import { createHash } from 'node:crypto';
-// Fail closed for paid API calls when distributed quotas cannot be enforced.
-export async function aiAllowed(req: Request) {
-  if (
-    !process.env.OPENAI_API_KEY ||
-    !process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    !process.env.NEXT_PUBLIC_SUPABASE_URL
-  )
-    return false;
-  const admin = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL,
-    process.env.SUPABASE_SERVICE_ROLE_KEY,
-    { auth: { persistSession: false } },
-  );
+// Fail closed for provider calls when distributed quotas cannot be enforced.
+type Limiter = { limit: (options: { key: string }) => Promise<{ success: boolean }> };
+const buckets = new Map<string, { count: number; expires: number }>();
+function consume(key: string, max: number) {
+  const now = Date.now();
+  for (const [k, b] of buckets) if (b.expires <= now) buckets.delete(k);
+  const bucket = buckets.get(key) ?? { count: 0, expires: now + 3600000 };
+  if (bucket.count >= max) return false;
+  bucket.count++;
+  buckets.set(key, bucket);
+  return true;
+}
+export async function demoAiAllowed(req: Request) {
+  if (!process.env.GROQ_API_KEY) return false;
   const ip =
-    req.headers.get('x-real-ip') || req.headers.get('x-forwarded-for')?.split(',')[0] || 'unknown';
+    req.headers.get('cf-connecting-ip') ||
+    req.headers.get('x-real-ip') ||
+    req.headers.get('x-forwarded-for')?.split(',')[0] ||
+    'local';
   const key = createHash('sha256').update(ip.trim()).digest('hex');
+  let limiter: Limiter | undefined;
+  let worker = false;
   try {
-    const global = await admin.rpc('consume_ai_quota', {
-      bucket_key: 'global-hour',
-      maximum: 200,
-      window_seconds: 3600,
-    });
-    if (global.error || global.data !== true) return false;
-    const local = await admin.rpc('consume_ai_quota', {
-      bucket_key: `ip:${key}`,
-      maximum: 15,
-      window_seconds: 3600,
-    });
-    return !local.error && local.data === true;
+    const { getCloudflareContext } = await import('@opennextjs/cloudflare');
+    const context = getCloudflareContext();
+    worker = true;
+    limiter = (context.env as unknown as { AI_RATE_LIMIT?: Limiter }).AI_RATE_LIMIT;
   } catch {
-    return false;
+    /* Next.js local runtime: bounded per-process limits below. */
   }
+  if (worker) {
+    if (!limiter) return false; // Misconfigured deployed binding must not permit unbounded provider usage.
+    try {
+      return (
+        (await limiter.limit({ key: 'briefready-global' })).success &&
+        (await limiter.limit({ key })).success
+      );
+    } catch {
+      return false;
+    }
+  }
+  return consume('global', 200) && consume(key, 15);
+}
+// AI authorization never depends on the legacy database in any application mode.
+export async function aiAllowed(req: Request) {
+  return demoAiAllowed(req);
 }

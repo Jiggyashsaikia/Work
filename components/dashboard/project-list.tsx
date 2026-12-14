@@ -68,7 +68,14 @@ export function ProjectList({ limit }: { limit?: number }) {
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
           >
-            {['All projects', 'Draft', 'Needs clarification', 'Development ready'].map((f) => (
+            {[
+              'All projects',
+              'Draft',
+              'Needs clarification',
+              'Development ready',
+              'Invitation pending',
+              'Developer engaged',
+            ].map((f) => (
               <option key={f}>{f}</option>
             ))}
           </select>
@@ -105,9 +112,9 @@ export function ProjectList({ limit }: { limit?: number }) {
                   </div>
                 </div>
                 <span
-                  className={`badge ${s === 'Development ready' ? 'badge-green' : s === 'Draft' ? '' : 'badge-amber'}`}
+                  className={`badge ${s === 'Development ready' || s === 'Developer engaged' ? 'badge-green' : s === 'Draft' ? '' : 'badge-amber'}`}
                 >
-                  {s === 'Development ready' ? (
+                  {s === 'Development ready' || s === 'Developer engaged' ? (
                     <CheckCircle2 size={12} />
                   ) : s === 'Draft' ? (
                     <FileText size={12} />

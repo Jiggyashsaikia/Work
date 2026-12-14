@@ -14,6 +14,7 @@ const request = (method: string, data: unknown) =>
     body: JSON.stringify(data),
   });
 beforeEach(() => {
+  vi.stubEnv('DEMO_MODE', 'false');
   vi.clearAllMocks();
   const builder = { update: vi.fn(), eq: vi.fn(), select: vi.fn(), maybeSingle: mocks.result };
   for (const name of ['update', 'eq', 'select'] as const) builder[name].mockReturnValue(builder);

@@ -1,32 +1,13 @@
 import { existsSync } from 'node:fs';
 if (existsSync('.env.local')) process.loadEnvFile('.env.local');
-const required = [
-  'NEXT_PUBLIC_SUPABASE_URL',
-  'NEXT_PUBLIC_SUPABASE_ANON_KEY',
-  'APP_URL',
-  'DEMO_MODE',
-];
-const optional = [
-  'SUPABASE_SERVICE_ROLE_KEY',
-  'OPENAI_API_KEY',
-  'OPENAI_MODEL',
-  'OPENAI_EMBEDDING_MODEL',
-  'TEST_USER_EMAIL',
-  'TEST_USER_PASSWORD',
-  'TEST_OTHER_EMAIL',
-  'TEST_OTHER_PASSWORD',
-];
-function configured(name) {
-  const value = process.env[name]?.trim();
-  return Boolean(value && !/^(your_|replace|placeholder|https:\/\/your)/i.test(value));
-}
-for (const name of [...required, ...optional]) {
+const demo = process.env.DEMO_MODE !== 'false';
+console.log(`Mode: ${demo ? 'browser demonstration (not secure authentication)' : 'cloud'}`);
+const required = demo ? [] : ['NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY'];
+for (const name of [...required, 'GROQ_API_KEY', 'GROQ_MODEL']) {
+  const present = Boolean(process.env[name]?.trim());
   console.log(
-    `${name}: ${configured(name) ? 'configured' : 'missing or placeholder'}${required.includes(name) ? ' (required)' : ''}`,
+    `${name}: ${present ? 'configured' : 'unset'}${required.includes(name) ? ' (required)' : ' (optional)'}`,
   );
+  if (required.includes(name) && !present) process.exitCode = 1;
 }
-if (required.some((name) => !configured(name))) process.exitCode = 1;
-if (process.env.DEMO_MODE !== 'false')
-  console.log('DEMO_MODE must be false for public deployment.');
-if (process.env.APP_URL?.startsWith('http://localhost'))
-  console.log('APP_URL is local; set the final HTTPS origin in Vercel.');
+if (demo) console.log('Supabase is bypassed. Missing Groq key uses deterministic extraction.');

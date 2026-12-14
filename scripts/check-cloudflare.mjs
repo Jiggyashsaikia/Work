@@ -12,11 +12,45 @@ async function request(path, options = {}) {
 const session = await request('/api/session');
 assert.equal(session.status, 200);
 const state = await session.json();
-assert.equal(
-  state.configured,
-  true,
-  'Preview must use the existing Supabase project configuration.',
-);
+if (state.demo) {
+  assert.equal(state.configured, false);
+  assert.equal(state.user, null);
+  assert.equal((await request('/api/projects')).status, 503);
+  for (const path of [
+    '/',
+    '/dashboard',
+    '/projects',
+    '/projects/new',
+    '/freelancers',
+    '/activity',
+    '/settings',
+    '/admin',
+    '/auth',
+    '/onboarding',
+  ]) {
+    const page = await request(path);
+    assert.ok([200, 307].includes(page.status), `${path} must render or redirect locally.`);
+  }
+  const extracted = await request('/api/analyze', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ text: 'Build a web portal for staff to search and upload documents.' }),
+  });
+  assert.equal(extracted.status, 200);
+  assert.ok((await extracted.json()).requirements.length >= 7);
+  const foreign = await request('/api/analyze', {
+    method: 'POST',
+    headers: { origin: 'https://foreign.example', 'content-type': 'application/json' },
+    body: JSON.stringify({ text: 'Build a web portal for our team.' }),
+  });
+  assert.equal(foreign.status, 403);
+  assert.equal((await request('/share/invalid')).status, 404);
+  console.log(
+    'PASS: workerd demo pages, credential-free extraction, private cloud API bypass, origin and sharing boundaries.',
+  );
+  process.exit(0);
+}
+assert.equal(state.configured, true);
 assert.equal(state.user, null);
 assert.equal(state.demo, false);
 const people = await request('/api/freelancers');

@@ -26,19 +26,19 @@ export const freelancers: Freelancer[] = [
   {
     id: 'demo-priya',
     name: 'Priya Sharma',
-    headline: 'Product engineer · Marketplaces & commerce',
-    bio: 'End-to-end product engineering with a thoughtful approach to accessibility and performance.',
-    skills: ['React', 'Node.js', 'PostgreSQL', 'Stripe', 'TypeScript'],
+    headline: 'UI/UX designer - Accessible products',
+    bio: 'Seven years designing accessible products, research studies and tested prototypes.',
+    skills: ['Figma', 'UI/UX', 'Accessibility', 'Prototyping', 'Design systems'],
     rate: 70,
     location: 'Bengaluru, India',
     available: true,
     published: true,
     portfolio: [
       {
-        title: 'Independent makers marketplace',
+        title: 'Accessible marketplace design',
         description:
-          'Developed a marketplace with seller dashboards, product search, Stripe payments and customer order tracking.',
-        skills: ['React', 'Stripe', 'PostgreSQL'],
+          'Designed a marketplace in Figma, including user research, accessible checkout prototypes, usability tests and a reusable design system.',
+        skills: ['Figma', 'UI/UX', 'Accessibility'],
         url: '',
       },
     ],
@@ -51,7 +51,7 @@ export const freelancers: Freelancer[] = [
     skills: ['React Native', 'TypeScript', 'Firebase', 'Expo'],
     rate: 90,
     location: 'Toronto, Canada',
-    available: false,
+    available: true,
     published: true,
     portfolio: [
       {
@@ -66,19 +66,39 @@ export const freelancers: Freelancer[] = [
   {
     id: 'demo-sam',
     name: 'Sam Rivera',
-    headline: 'Web developer · Content & automation',
-    bio: 'Fast, accessible websites and practical automations for small teams.',
-    skills: ['Next.js', 'Python', 'Tailwind CSS', 'Automation'],
+    headline: 'AI/ML developer - Search & automation',
+    bio: 'Six years building evaluated machine learning pipelines and retrieval tools for small teams.',
+    skills: ['Python', 'OpenAI', 'Machine learning', 'RAG', 'Automation'],
     rate: 60,
     location: 'Lisbon, Portugal',
     available: true,
     published: true,
     portfolio: [
       {
-        title: 'Editorial publishing workflow',
+        title: 'Knowledge retrieval assistant',
         description:
-          'Created a content website and automated publishing pipeline with accessible search and an editorial dashboard.',
-        skills: ['Next.js', 'Python', 'Automation'],
+          'Built a Python RAG assistant using OpenAI, semantic search, model evaluation and automated document processing.',
+        skills: ['Python', 'OpenAI', 'RAG'],
+        url: '',
+      },
+    ],
+  },
+  {
+    id: 'demo-taylor',
+    name: 'Taylor Brooks',
+    headline: 'Backend & infrastructure - Reliable delivery',
+    bio: 'Eight years delivering APIs, cloud infrastructure, observability and secure deployments.',
+    skills: ['Node.js', 'PostgreSQL', 'Docker', 'AWS', 'Terraform'],
+    rate: 80,
+    location: 'Austin, USA',
+    available: true,
+    published: true,
+    portfolio: [
+      {
+        title: 'Resilient logistics API',
+        description:
+          'Delivered a Node.js PostgreSQL backend with Docker, AWS infrastructure, Terraform deployments, monitoring and encrypted storage.',
+        skills: ['Node.js', 'PostgreSQL', 'AWS'],
         url: '',
       },
     ],

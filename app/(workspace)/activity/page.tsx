@@ -11,9 +11,10 @@ type Invitation = {
   status: string;
   created_at: string;
   freelancer_id: string;
+  client_id: string;
 };
 export default function Activity() {
-  const { projects, user } = useWorkspace(),
+  const { projects, user, refresh } = useWorkspace(),
     [invitations, setInvitations] = useState<Invitation[]>([]);
   useEffect(() => {
     if (user)
@@ -21,6 +22,10 @@ export default function Activity() {
         .then(setInvitations)
         .catch((e) => toast.error(e.message));
   }, [user]);
+  const visibleInvitations = invitations.filter(
+    (i) =>
+      user && (user.role === 'admin' || i.client_id === user.id || i.freelancer_id === user.id),
+  );
   const events = projects
     .flatMap((p) => p.activity.map((a) => ({ ...a, title: p.title, pid: p.id })))
     .sort((a, b) => b.at.localeCompare(a.at));
@@ -49,9 +54,12 @@ export default function Activity() {
         </section>
         <section className="panel padded">
           <h2>Invitations</h2>
-          {invitations.map((i) => (
+          {visibleInvitations.map((i) => (
             <div className="invitation" key={i.id}>
               <span className="badge">{i.status}</span>
+              <Link href={`/projects/${i.project_id}`}>
+                {projects.find((p) => p.id === i.project_id)?.title || 'Project invitation'}
+              </Link>
               <p>{i.message}</p>
               <small>{new Date(i.created_at).toLocaleString()}</small>
               {user?.id === i.freelancer_id && i.status === 'pending' && (
@@ -64,6 +72,7 @@ export default function Activity() {
                       onClick={async () => {
                         try {
                           await api('/api/invitations', 'PATCH', { id: i.id, status });
+                          await refresh();
                           setInvitations((items) =>
                             items.map((x) => (x.id === i.id ? { ...x, status } : x)),
                           );
@@ -80,7 +89,7 @@ export default function Activity() {
               )}
             </div>
           ))}
-          {!invitations.length && (
+          {!visibleInvitations.length && (
             <p className="muted">
               {user
                 ? 'No invitations yet.'

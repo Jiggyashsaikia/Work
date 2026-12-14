@@ -1,4 +1,8 @@
 import { test, expect } from '@playwright/test';
+test.skip(
+  process.env.DEMO_MODE !== 'false',
+  'Cloud-only smoke checks; demo uses browser identities.',
+);
 
 test('configured application reaches Supabase and protects cloud routes for guests', async ({
   page,

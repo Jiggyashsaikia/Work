@@ -24,7 +24,8 @@
     "check:env": "node scripts/check-env.mjs",
     "test:integration": "vitest run tests/integration.test.ts",
     "seed": "node --env-file=.env.local scripts/seed.mjs",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "test:bundle": "node scripts/check-client-bundle.mjs"
   },
   "overrides": {
     "terser": "5.51.3"

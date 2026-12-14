@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useWorkspace, api } from '@/hooks/use-workspace';
 import { Button } from '@/components/ui/button';
+import { demoAccounts } from '@/lib/demo/store';
 import { toast } from 'sonner';
 export function AuthForm() {
   const params = useSearchParams();
@@ -15,7 +16,8 @@ export function AuthForm() {
     [busy, setBusy] = useState(false),
     [error, setError] = useState(params.get('error') || ''),
     [message, setMessage] = useState('');
-  const { configured, refresh } = useWorkspace(),
+  const [accountId, setAccountId] = useState('demo-client');
+  const { configured, demo, loading, refresh } = useWorkspace(),
     router = useRouter();
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -42,6 +44,58 @@ export function AuthForm() {
       setBusy(false);
     }
   }
+  if (loading) return <p>Loading demo accounts?</p>;
+  if (demo)
+    return (
+      <form
+        className="auth-form"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (busy) return;
+          setBusy(true);
+          setError('');
+          try {
+            await api('/api/auth', 'POST', { action: 'demo-login', accountId });
+            await refresh();
+            router.push('/dashboard');
+          } catch (e) {
+            setError((e as Error).message);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <h1>Try a demo account.</h1>
+        <p>Fictional identities for the BriefReady hackathon.</p>
+        <div className="auth-notice">
+          Demonstration only. This is not secure production authentication. All accounts share this
+          browser demo data; nothing syncs across devices.
+        </div>
+        <label>
+          Demo account
+          <select
+            aria-label="Demo account"
+            value={accountId}
+            onChange={(e) => setAccountId(e.target.value)}
+          >
+            {demoAccounts.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name} - {a.specialty}
+              </option>
+            ))}
+          </select>
+        </label>
+        {error && (
+          <div role="alert" className="form-error">
+            {error}
+          </div>
+        )}
+        <Button disabled={busy}>{busy ? 'Switching...' : 'Use demo account'}</Button>
+        <Link className="text-link" href="/dashboard">
+          Explore the local workspace
+        </Link>
+      </form>
+    );
   return (
     <form className="auth-form" onSubmit={submit}>
       <h1>

@@ -152,11 +152,11 @@ export default function Landing() {
           {[
             {
               q: 'Can I try BriefReady without an account?',
-              a: 'Yes. Analyze a request, refine requirements, discover sample matches, and export a brief in the demo. Guest projects are saved in this browser. Sign in for cloud storage, public sharing, and real invitations.',
+              a: 'Yes. Analyze a request, refine requirements, discover sample matches, and export a brief in the demo. Guest projects are saved in this browser. Select a fictional demo account to exchange invitations within this browser.',
             },
             {
               q: 'Does BriefReady require an AI subscription?',
-              a: 'No. The deterministic requirements engine works without external credentials. When the server is configured with OpenAI, assisted analysis can extract additional detail. If AI is unavailable, the local engine takes over.',
+              a: 'No. The deterministic requirements engine works without external credentials. When the server is configured with Groq, assisted analysis can extract additional detail. If AI is unavailable, the local engine takes over.',
             },
             {
               q: 'How are freelancers matched?',
@@ -168,7 +168,7 @@ export default function Landing() {
             },
             {
               q: 'Who can see my project?',
-              a: 'Local guest projects stay in this browser. Signed-in cloud projects are private to their owner. If you create a public sharing link, anyone with that link can read the brief until you revoke it.',
+              a: 'Demo projects and invitations stay in this browser. Demo identities are fictional and editable. Local sharing links work only in this browser; export a brief to share it across devices.',
             },
           ].map((f) => (
             <details key={f.q}>

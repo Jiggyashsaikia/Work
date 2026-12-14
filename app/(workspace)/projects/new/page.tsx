@@ -15,10 +15,11 @@ export default function NewProject() {
     [text, setText] = useState(''),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
-  const { save } = useWorkspace(),
+  const { save, loading } = useWorkspace(),
     router = useRouter();
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (busy || loading) return;
     setError('');
     if (title.trim().length < 3 || text.trim().length < 20) {
       setError('Add a title of at least 3 characters and a request of at least 20 characters.');
@@ -28,17 +29,33 @@ export default function NewProject() {
     try {
       let requirements: Requirement[];
       if (mode === 'assisted') {
-        const result = await api<{ requirements: Requirement[]; source: string }>(
-          '/api/analyze',
-          'POST',
-          { text },
-        );
+        const result = await api<{
+          requirements: Requirement[];
+          source: string;
+          reason?: string;
+          retryAfter?: number;
+        }>('/api/analyze', 'POST', { text });
         requirements = result.requirements;
         toast.info(
-          result.source === 'openai'
-            ? 'Analyzed with OpenAI'
+          result.source === 'groq'
+            ? 'Analyzed with Groq'
             : result.source === 'fallback'
-              ? 'AI unavailable. Used the deterministic requirements engine.'
+              ? 'AI unavailable. Used the deterministic requirements engine.' +
+                (result.reason === 'rate_limit'
+                  ? ` Groq rate limit reached; retry in ${result.retryAfter || 60} seconds.`
+                  : result.reason === 'invalid_key'
+                    ? ' Check the server Groq key or model permissions.'
+                    : result.reason === 'timeout'
+                      ? ' Groq timed out.'
+                      : result.reason === 'token_limit'
+                        ? ' Groq token limit reached; try a shorter description.'
+                        : result.reason === 'unsupported_configuration'
+                          ? ' Check the configured Groq model and JSON schema support.'
+                          : result.reason === 'invalid_response'
+                            ? ' Groq returned an incomplete or invalid response.'
+                            : result.reason === 'network'
+                              ? ' Groq could not be reached.'
+                              : '')
               : 'Analyzed with the local requirements engine.',
         );
       } else {
@@ -96,7 +113,11 @@ export default function NewProject() {
           </label>
           <label>
             Project type
-            <select value={type} onChange={(e) => setType(e.target.value as Project['type'])}>
+            <select
+              aria-label="Project type"
+              value={type}
+              onChange={(e) => setType(e.target.value as Project['type'])}
+            >
               {['Web application', 'Mobile application', 'Website', 'Automation', 'Other'].map(
                 (t) => (
                   <option key={t}>{t}</option>
@@ -144,7 +165,7 @@ export default function NewProject() {
                 ? 'to your cloud workspace'
                 : 'in this browser. No account required.'}
             </p>
-            <Button disabled={busy} type="submit">
+            <Button disabled={busy || loading} type="submit">
               {busy ? <LoaderCircle className="spin" size={16} /> : <Sparkles size={16} />}{' '}
               {busy
                 ? 'Analyzing your request…'
@@ -180,7 +201,7 @@ export default function NewProject() {
             <strong>Your idea stays yours.</strong>
             <p>
               Guest projects stay in your browser. When configured, AI-assisted analysis sends your
-              request to OpenAI.
+              request to Groq.
             </p>
           </div>
         </aside>

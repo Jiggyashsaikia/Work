@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { cloudConfigured, isDemo } from '@/lib/security/config';
 import { supabaseServer } from '@/lib/supabase/server';
 export async function GET() {
-  if (!cloudConfigured())
+  if (isDemo() || !cloudConfigured())
     return NextResponse.json({ user: null, demo: isDemo(), configured: false });
   try {
     const db = await supabaseServer();

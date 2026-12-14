@@ -1,3 +1,5 @@
+import { isDemo } from '@/lib/security/config';
+import { DemoShare } from '@/components/demo-share';
 import { notFound } from 'next/navigation';
 import { supabaseServer } from '@/lib/supabase/server';
 import { projectSchema } from '@/schemas';
@@ -7,6 +9,7 @@ export const dynamic = 'force-dynamic';
 export default async function Share({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   if (!/^[a-f0-9]{48}$/.test(token)) notFound();
+  if (isDemo()) return <DemoShare token={token} />;
   let document;
   try {
     const db = await supabaseServer();

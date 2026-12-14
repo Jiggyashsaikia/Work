@@ -5,7 +5,7 @@ import { useWorkspace } from '@/hooks/use-workspace';
 import { RequirementsWorkspace } from '@/components/requirements/workspace';
 export default function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params),
-    { projects, loading } = useWorkspace();
+    { projects, loading, user } = useWorkspace();
   if (loading)
     return <div className="skeleton" style={{ height: 400 }} aria-label="Loading project" />;
   const p = projects.find((p) => p.id === id);
@@ -19,5 +19,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
         </Link>
       </div>
     );
-  return <RequirementsWorkspace key={p.id} initial={p} />;
+  return (
+    <RequirementsWorkspace key={`${p.id}-${p.updatedAt}-${user?.id || 'guest'}`} initial={p} />
+  );
 }

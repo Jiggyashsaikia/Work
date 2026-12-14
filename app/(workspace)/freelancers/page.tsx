@@ -20,7 +20,7 @@ function Freelancers() {
     [selected, setSelected] = useState(params.get('project') || ''),
     [available, setAvailable] = useState(false);
   const project = projects.find((p) => p.id === selected) || projects[0];
-  const semantic = useSemanticMatches(project?.id, Boolean(user));
+  const semantic = useSemanticMatches(project?.id, Boolean(user) && !demo);
   const sorted = project
     ? matchFreelancers(project, people, semantic).map((m) => m.freelancer)
     : people;
@@ -40,7 +40,7 @@ function Freelancers() {
           <p>Discover people who have solved problems like yours.</p>
         </div>
       </div>
-      {!user && demo && (
+      {demo && (
         <div className="demo-banner">
           <Users size={18} />
           <span>

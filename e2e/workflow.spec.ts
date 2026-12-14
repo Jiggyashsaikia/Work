@@ -36,7 +36,7 @@ test('guest can analyze, clarify, match, export, save and resume', async ({ page
   });
   await page.getByRole('tab', { name: 'Freelancer matches' }).click();
   await expect(page.getByText('WHY THIS MATCH').first()).toBeVisible();
-  await expect(page.locator('.freelancer-card')).toHaveCount(4);
+  await expect(page.locator('.freelancer-card')).toHaveCount(5);
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export brief' }).click();
   expect((await download).suggestedFilename()).toContain('community-learning-portal');
@@ -81,7 +81,9 @@ test('manual draft can be approved only when ready and deletion requires confirm
 test('guest sees clear auth and sharing boundaries', async ({ page }) => {
   await page.goto('/auth');
   await expect(
-    page.getByText('Cloud authentication needs Supabase configuration.', { exact: false }),
+    page.getByText('Demonstration only. This is not secure production authentication.', {
+      exact: false,
+    }),
   ).toBeVisible();
   await page.goto('/dashboard');
   await expect(page.getByRole('heading', { name: /Let’s build something great/ })).toBeVisible();
